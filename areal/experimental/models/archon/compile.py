@@ -4,6 +4,7 @@ from typing import Protocol
 import torch
 import torch.distributed as dist
 import torch.nn as nn
+from torch.distributed.device_mesh import DeviceMesh
 
 from areal.utils import logging
 
@@ -19,6 +20,28 @@ class Compilable(Protocol):
     """Protocol for models that can be compiled with apply_compile."""
 
     layers: nn.ModuleDict
+
+
+def setup_async_tp(tp_mesh: DeviceMesh) -> None:
+    """Enable intra-layer async TP via torch.compile micro-pipelining.
+
+    Sets up symmetric memory for the TP group and enables the Inductor
+    pass that decomposes all-gather + matmul into chunked pipelined ops.
+
+    Requires NVSwitch for optimal performance (intra-node only).
+    Must be called BEFORE apply_compile.
+
+    Args:
+        tp_mesh: The TP DeviceMesh.
+    """
+    import torch._inductor.config as inductor_config
+    from torch.distributed._symmetric_memory import enable_symm_mem_for_group
+
+    tp_group = tp_mesh.get_group()
+    enable_symm_mem_for_group(tp_group.group_name)
+    inductor_config._micro_pipeline_tp = True
+
+    _get_logger().info("Enabled async TP micro-pipelining for torch.compile")
 
 
 def apply_compile(model: Compilable) -> None:

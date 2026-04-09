@@ -842,6 +842,7 @@ class ArchonEngine(TrainEngine):
             reshard_after_forward_policy=self.config.archon.reshard_after_forward_policy,
             ac_config=ac_config,
             enable_compile=enable_compile,
+            enable_async_tp=self.config.archon.enable_async_tp,
         )
 
         # Delete original model to free memory
@@ -880,6 +881,7 @@ class ArchonEngine(TrainEngine):
             reshard_after_forward_policy=self.config.archon.reshard_after_forward_policy,
             ac_config=ac_config,
             enable_compile=enable_compile,
+            enable_async_tp=self.config.archon.enable_async_tp,
         )
         self.model_parts = [self.model]
 

@@ -19,7 +19,7 @@ from torch.distributed.tensor.parallel import (
 )
 
 from areal.experimental.models.archon.activation_checkpoint import apply_ac
-from areal.experimental.models.archon.compile import apply_compile
+from areal.experimental.models.archon.compile import apply_compile, setup_async_tp
 from areal.experimental.models.archon.utils import (
     validate_cp_constraints,
     validate_tp_constraints,
@@ -76,6 +76,7 @@ def parallelize_qwen2(
     reshard_after_forward_policy: str = "default",
     ac_config: ActivationCheckpointConfig | None = None,
     enable_compile: bool = True,
+    enable_async_tp: bool = False,
 ) -> nn.Module:
     """Apply parallelization to Qwen2 model.
 
@@ -102,6 +103,8 @@ def parallelize_qwen2(
             - "never": disable reshard_after_forward for all forward passes
         ac_config: Activation checkpointing configuration. If None, AC is not applied.
         enable_compile: Whether to apply torch.compile to TransformerBlocks.
+        enable_async_tp: Whether to enable async TP micro-pipelining via torch.compile.
+            Requires NVSwitch and enable_compile=True.
 
     Returns:
         The parallelized model.
@@ -128,6 +131,10 @@ def parallelize_qwen2(
             model_compile_enabled=enable_compile,
             op_sac_save_list=_get_op_sac_save_list(),
         )
+
+    # Async TP must be set up before compile (configures Inductor pass)
+    if enable_async_tp and tp_mesh is not None:
+        setup_async_tp(tp_mesh)
 
     # torch.compile must be after AC, before FSDP
     if enable_compile:

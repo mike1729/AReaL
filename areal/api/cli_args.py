@@ -535,6 +535,16 @@ class ArchonEngineConfig:
         metadata={"help": "Enable torch.compile for TransformerBlocks."},
     )
 
+    # Async Tensor Parallelism (requires NVSwitch, intra-node TP only)
+    enable_async_tp: bool = field(
+        default=False,
+        metadata={
+            "help": "Enable async TP via torch.compile micro-pipelining. "
+            "Decomposes all-gather + matmul into chunked pipelined ops. "
+            "Requires NVSwitch and enable_compile=True.",
+        },
+    )
+
     # Activation Checkpointing (enabled when gradient_checkpointing=True)
     ac_mode: str = field(
         default="selective",
@@ -669,6 +679,11 @@ class ArchonEngineConfig:
             raise ValueError(
                 f"pp_last_stage_less_layers must be >= 0, "
                 f"got {self.pp_last_stage_less_layers}"
+            )
+        if self.enable_async_tp and not self.enable_compile:
+            raise ValueError(
+                "enable_async_tp requires enable_compile=True "
+                "(async TP relies on the Inductor micro-pipelining pass)"
             )
         valid_reshard_policies = ("default", "always", "never")
         if self.reshard_after_forward_policy not in valid_reshard_policies:
